@@ -1,0 +1,120 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;margin:0;font-family:Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{background:#0a0a1f;color:#fff;height:100%}body{padding:18px 16px 24px;max-width:520px;margin:auto}
+.t{font-size:13px;opacity:.7}.g{font-size:44px;font-weight:800;background:linear-gradient(90deg,#7b5cff,#ff3df2);-webkit-background-clip:text;color:transparent;line-height:1.15}
+.cta{background:linear-gradient(90deg,#7b5cff,#ff3df2);border-radius:16px;padding:16px;text-align:center;font-weight:800;color:#fff;margin-top:14px;font-size:17px}
+.cta2{border:2px solid #ff3df2;border-radius:16px;padding:14px;text-align:center;font-weight:800;color:#ff9ef8;margin-top:12px;font-size:16px}
+.big{padding:28px 16px;font-size:19px}.dis{opacity:.35}
+.card{background:#17173a;border-radius:14px;padding:12px;margin-top:10px}.card small{opacity:.7;font-size:12px;display:block}
+.card .v{font-size:24px;font-weight:800;margin-top:2px}
+input{width:100%;background:transparent;border:0;border-bottom:1px solid #7b5cff;color:#fff;font-size:26px;font-weight:800;padding:4px 0;outline:0}
+.badge{display:inline-block;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700;margin-top:6px}
+.ok{background:#12301f;color:#7dffb0;border:1px solid #2fbf6a}.old{background:#3a2a10;color:#ffd8a8;border:1px solid #f58220}
+.warn{background:#3a2a10;border:1px solid #f58220;color:#ffd8a8;border-radius:12px;padding:9px 11px;font-size:13px;margin-top:10px}
+.row{display:flex;justify-content:space-between;background:#17173a;border-radius:14px;padding:12px;margin-top:9px;font-size:14px}
+.tag{display:inline-block;margin-top:5px;font-size:11px;border-radius:10px;padding:3px 8px;background:#7b5cff}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:8px}.back{font-size:26px;padding:4px 10px}
+.cw{position:relative;overflow:hidden;border-radius:10px;touch-action:none;margin-top:8px}.cw img{width:100%;display:block;border-radius:10px}.cb{position:absolute;border:3px solid #ff3df2;box-shadow:0 0 0 2000px rgba(5,5,20,.62)}.ch{position:absolute;width:22px;height:22px;background:#ff3df2;border-radius:50%}
+</style></head><body><div id="app"></div>
+<script src="logic.js"></script>
+<script>
+var D={tanks:[],price:null}, S=[], priceFresh=false, FM={}, sc={};
+function num(s){s=String(s).replace(/[^0-9.]/g,'');var i=s.indexOf('.');if(i>=0)s=s.slice(0,i+1)+s.slice(i+1).replace(/\./g,'').slice(0,1);return s}
+function hasNative(){return typeof Native!=='undefined'}
+function seedTanks(){var T=Date.UTC(2026,10,25,7,41);return[{id:1,startKm:23770,rs:500,price:424,at:T,startPhotoAt:null,startValAt:T,endKm:23841.1,endAt:null,seed:1},{id:2,startKm:23842.4,rs:1000,price:424,at:null,endKm:24012.1,endAt:null,imp:1},{id:3,startKm:24014,rs:500,price:394,at:null,endKm:24097,endAt:null,imp:1},{id:4,startKm:24097,rs:1000,price:414,at:null,endKm:null,imp:1}]}
+function load(){try{var s=hasNative()?Native.load():localStorage.getItem('d');if(s){D=JSON.parse(s);if(D.tanks.length===1&&D.tanks[0].seed&&D.tanks[0].endKm==null){D.tanks=seedTanks();persist()}}else{D={tanks:seedTanks(),price:null};persist()}}catch(e){}}
+function persist(){var s=JSON.stringify(D);if(hasNative())Native.save(s);else localStorage.setItem('d',s)}
+function active(){for(var i=D.tanks.length-1;i>=0;i--)if(D.tanks[i].endKm==null)return D.tanks[i];return null}
+function lastKm(){var a=active();if(a)return a.startKm;for(var i=D.tanks.length-1;i>=0;i--)if(D.tanks[i].endKm!=null)return D.tanks[i].endKm;return null}
+function exact(t){return t.rs/t.price}
+function fdt(t){if(!t)return '-';var d=new Date(t);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+', '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+function touch(k){FM.valAt=FM.valAt||{};FM.valAt[k]=Date.now()}
+function stamp(k){var n=Date.now();return{at:n,photoAt:(FM.photoAt&&FM.photoAt[k])||null,valAt:(FM.valAt&&FM.valAt[k])||n}}
+function nav(s){S.push(s);render()}
+window.__back=function(){if(S.length>1){if(S[S.length-1]==='crop')sc.busy=false;S.pop();render();return true}return false}
+function priceBadge(){
+  if(!D.price)return '<span class="badge old">No price yet. Enter it below</span>';
+  var eff=new Date(D.price.effective).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  if(priceFresh)return '<span class="badge ok">CPC price verified, effective '+eff+'</span>';
+  var days=Math.floor((Date.now()-D.price.checkedAt)/864e5);
+  return '<span class="badge old">Last known price, '+(days<=0?'checked today':days+' day'+(days>1?'s':'')+' old')+'</span>';
+}
+function onPrice(j){var r=JSON.parse(j);if(r.ok){D.price={price:r.price,effective:r.effective,checkedAt:Date.now()};priceFresh=true;persist();if(S[S.length-1]==='fill'&&!FM.price)FM.price=String(r.price);render()}}
+function checkPrice(){if(hasNative())Native.fetchPrice()}
+function scanStart(kind){sc={kind:kind,busy:true,note:''};render();if(hasNative())Native.scan();else onScan(JSON.stringify({error:'camera'}))}
+function onScan(j){var r=JSON.parse(j);sc.busy=false;
+  if(r.error){sc.note=r.error==='cancel'?'':'Could not use the photo. Type the number below.';render();return}
+  var p=pickOdometer(r.lines,lastKm());sc.note=p.note;sc.prop=p.value?p:null;sc.saw=p.value?null:p.saw;render();}
+function onPhoto(src){FM.photoAt=FM.photoAt||{};FM.photoAt[sc.kind]=Date.now();cr={src:src,x:.06,y:.3,w:.88,h:.3};nav('crop')}
+var cr=null,drag=null;
+function crBox(){var b=document.getElementById('cb');if(!b||!cr)return;b.style.left=cr.x*100+'%';b.style.top=cr.y*100+'%';b.style.width=cr.w*100+'%';b.style.height=cr.h*100+'%'}
+function crDown(e){var w=document.getElementById('cw').getBoundingClientRect(),t=e.touches?e.touches[0]:e,px=(t.clientX-w.left)/w.width,py=(t.clientY-w.top)/w.height,m=34/w.width,my=34/w.height;
+  var nl=Math.abs(px-cr.x)<m,nr=Math.abs(px-cr.x-cr.w)<m,nt=Math.abs(py-cr.y)<my,nb=Math.abs(py-cr.y-cr.h)<my;
+  drag={px:px,py:py,o:{x:cr.x,y:cr.y,w:cr.w,h:cr.h},l:nl&&(nt||nb),r:nr&&(nt||nb),t:nt&&(nl||nr),b:nb&&(nl||nr)};
+  if(!(drag.l||drag.r||drag.t||drag.b))drag.mv=px>cr.x&&px<cr.x+cr.w&&py>cr.y&&py<cr.y+cr.h;e.preventDefault()}
+function crMove(e){if(!drag)return;var w=document.getElementById('cw').getBoundingClientRect(),t=e.touches?e.touches[0]:e,dx=(t.clientX-w.left)/w.width-drag.px,dy=(t.clientY-w.top)/w.height-drag.py,o=drag.o,c=function(v,a,b){return Math.max(a,Math.min(b,v))};
+  if(drag.mv){cr.x=c(o.x+dx,0,1-o.w);cr.y=c(o.y+dy,0,1-o.h)}
+  else{var x1=o.x,x2=o.x+o.w,y1=o.y,y2=o.y+o.h;if(drag.l)x1=c(o.x+dx,0,x2-.08);if(drag.r)x2=c(x2+dx,x1+.08,1);if(drag.t)y1=c(o.y+dy,0,y2-.04);if(drag.b)y2=c(y2+dy,y1+.04,1);cr.x=x1;cr.y=y1;cr.w=x2-x1;cr.h=y2-y1}
+  crBox();e.preventDefault()}
+function crUp(){drag=null}
+function crCrop(){var im=document.getElementById('cimg'),W=im.naturalWidth,H=im.naturalHeight,sx=cr.x*W,sy=cr.y*H,sw=cr.w*W,sh=cr.h*H,k=Math.max(1,Math.min(3,1200/sw)),cv=document.createElement('canvas');
+  cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.92)}
+function crRead(){var b=crCrop().split(',')[1];sc.busy=true;S.pop();render();if(hasNative())Native.readCrop(b);else onScan(JSON.stringify({error:'camera'}))}
+function useAlt(i){FM[sc.kind]=sc.prop.alts[i].value;touch(sc.kind);sc.prop=null;sc.note='';render()}
+function useProp(){FM[sc.kind]=sc.prop.value;touch(sc.kind);sc.prop=null;sc.note='';render()}
+function head(t,back){return '<div class="hd">'+(back?'<div class="back" onclick="__back()">&#8592;</div>':'')+'<div style="font-size:20px;font-weight:800">'+t+'</div></div>'}
+function odoBlock(key,label){
+  var ref=lastKm(),v=FM[key]||'',n=+v,w='';
+  if(v&&ref!=null){if(n<ref)w='Lower than the last reading ('+fmtKm(ref)+' km).';else if(n>ref+3000)w='Much higher than the last reading ('+fmtKm(ref)+' km). Check the number.'}
+  return '<div class="cta big" onclick="scanStart(\''+key+'\')">'+(sc.busy?'Reading...':'Take odometer photo')+'</div>'+
+  (sc.saw&&sc.saw.length?'<div class="t" style="margin-top:8px;word-break:break-all">Reader saw: '+sc.saw.join(' | ')+'</div>':'')+(sc.prop?'<div class="card" style="border:2px solid #7b5cff"><small>Proposed from the photo. Not saved yet</small><div class="v">'+fmtKm(+sc.prop.value)+' km</div><small>Read as: '+sc.prop.raw+'</small>'+(sc.note?'<div class="warn">'+sc.note+'</div>':'')+'<div class="cta" onclick="useProp()">Use '+fmtKm(+sc.prop.value)+' km</div>'+(sc.prop.alts&&sc.prop.alts.length?'<div class="t" style="margin-top:10px">Other numbers found in the photo</div>'+sc.prop.alts.map(function(a,i){return '<div class="cta2" style="margin-top:6px;padding:10px" onclick="useAlt('+i+')">Use '+fmtKm(+a.value)+' km <small>(read '+a.raw+')</small></div>'}).join(''):'')+'<div class="t" style="margin-top:8px">Or type the correct number below.</div></div>':(sc.note?'<div class="warn">'+sc.note+'</div>':''))+
+  '<div class="card"><small>'+label+' (tap to correct)</small><input id="odo" inputmode="decimal" value="'+v+'" oninput="FM.'+key+'=num(this.value);touch(\''+key+'\');if(this.value!==FM.'+key+')this.value=FM.'+key+';chk()"></div><div id="w">'+(w?'<div class="warn">'+w+'</div>':'')+'</div>'}
+function chk(){var key=S[S.length-1]==='end'?'end':'start';var v=FM[key],ref=lastKm(),w='';
+  if(v&&ref!=null){if(+v<ref)w='Lower than the last reading ('+fmtKm(ref)+' km).';else if(+v>ref+3000)w='Much higher than the last reading ('+fmtKm(ref)+' km). Check the number.'}
+  document.getElementById('w').innerHTML=w?'<div class="warn">'+w+'</div>':'';var b=document.getElementById('go');if(b)b.className=(S[S.length-1]==='fill'?(+FM.start>0&&+FM.rs>0&&+FM.price>0):(+FM.end>(active()?active().startKm:0)))?'cta':'cta dis';
+  if(S[S.length-1]==='fill'){upd()}}
+function upd(){var l=document.getElementById('lit');if(l)l.textContent=(+FM.rs>0&&+FM.price>0)?calcLitres(+FM.rs,+FM.price)+' L':'-'}
+function R(){var s=S[S.length-1],h='';
+ if(s==='home'){var a=active(),last=D.tanks.filter(function(t){return t.endKm!=null}).pop();
+  h+='<div class="t">Current tank</div>';
+  if(a){h+='<div class="g">In use</div><div class="t">Filled at '+fmtKm(a.startKm)+' km · Rs '+a.rs+' · '+calcLitres(a.rs,a.price)+' L</div>'+priceBadge()+
+   '<div class="cta big" style="margin-top:22px" onclick="FM={};sc={};nav(\'end\')">Petrol finished: enter end reading</div><div class="cta2" onclick="newFill()">+ Add new fill</div>'}
+  else{h+='<div class="g">None active</div>'+priceBadge()+'<div class="cta big" style="margin-top:22px" onclick="newFill()">+ Add new fill</div>'}
+  if(last){var k=calcTank(last.startKm,last.endKm,exact(last)).kmpl;h+='<div class="t" style="margin-top:20px">Last finished tank</div><div class="g" style="font-size:34px">'+(k==null?'-':k+' km/L')+'</div>'}
+  h+='<div class="cta2" onclick="nav(\'hist\')">History</div>'}
+ if(s==='fill'){h+=head('New fill',1)+odoBlock('start','Odometer now')+
+  '<div class="card"><small>Petrol bought (Rs)</small><input id="rs" inputmode="numeric" value="'+(FM.rs||'')+'" oninput="FM.rs=this.value.replace(/\\D/g,\'\');this.value=FM.rs;chk()"></div>'+
+  '<div class="card"><small>Price per litre (Rs)</small><input id="pr" inputmode="decimal" value="'+(FM.price||'')+'" oninput="FM.price=this.value.replace(/[^0-9.]/g,\'\');chk()">'+priceBadge()+'</div>'+
+  '<div class="card"><small>Litres</small><div class="v" id="lit">'+((+FM.rs>0&&+FM.price>0)?calcLitres(+FM.rs,+FM.price)+' L':'-')+'</div></div>'+
+  (active()?'<div class="warn">A tank is still In use. When you save, you will choose what to do with it.</div>':'')+
+  '<div id="go" class="'+((+FM.start>0&&+FM.rs>0&&+FM.price>0)?'cta':'cta dis')+'" onclick="saveFill()">Save</div>'}
+ if(s==='conflict'){var a3=active(),c3=calcTank(a3.startKm,+FM.start,exact(a3));h+=head('Current tank is still In use',1)+'<div class="t">Filled at '+fmtKm(a3.startKm)+' km. You are adding a new fill at '+fmtKm(+FM.start)+' km.</div><div class="card"><small>If you close the old tank at this reading</small><div class="v">'+c3.distance+' km'+(c3.kmpl==null?'':' · '+c3.kmpl+' km/L')+'</div><small>This only counts if the old tank was really finished.</small></div><div class="cta" onclick="closeOld()">Close old tank at '+fmtKm(+FM.start)+' km and save new fill</div><div class="cta2" onclick="S.pop();S.pop();FM={};sc={};nav(\'end\')">Enter end reading for old tank first</div><div class="cta2" onclick="__back()">Cancel</div>'}
+ if(s==='end'){var a2=active();h+=head('Petrol finished',1)+'<div class="t">Started at '+fmtKm(a2.startKm)+' km</div>'+odoBlock('end','End odometer')+'<div id="go" class="'+(+FM.end>a2.startKm?'cta':'cta dis')+'" onclick="calcEnd()">Calculate</div>'}
+ if(s==='result'){var t=FM.res,c=calcTank(t.startKm,t.endKm,exact(t));
+  h+=head('Result',0)+'<div class="t">This tank</div><div class="g">'+(c.kmpl==null?'-':c.kmpl+' km/L')+'</div>'+
+  '<div class="card"><small>Distance</small><div class="v">'+c.distance+' km</div><small>'+fmtKm(t.startKm)+' to '+fmtKm(t.endKm)+' km</small></div>'+
+  '<div class="card"><small>Petrol</small><div class="v">'+calcLitres(t.rs,t.price)+' L · Rs '+t.rs+'</div><small>at Rs '+t.price+'/L</small></div>'+
+  '<div class="cta" onclick="finish(false)">Save</div><div class="cta2" onclick="finish(true)">Save and add new fill</div>'}
+ if(s==='crop'){h+=head('Frame the odometer',1)+'<div class="t">Drag the pink box so it covers only the odometer digits. Drag the corner dots to resize.</div><div class="cw" id="cw" ontouchstart="crDown(event)" ontouchmove="crMove(event)" ontouchend="crUp()" onmousedown="crDown(event)" onmousemove="crMove(event)" onmouseup="crUp()"><img id="cimg" src="'+cr.src+'"><div class="cb" id="cb" style="left:'+cr.x*100+'%;top:'+cr.y*100+'%;width:'+cr.w*100+'%;height:'+cr.h*100+'%"><div class="ch" style="left:-11px;top:-11px"></div><div class="ch" style="right:-11px;top:-11px"></div><div class="ch" style="left:-11px;bottom:-11px"></div><div class="ch" style="right:-11px;bottom:-11px"></div></div></div><div style="height:90px"></div><div class="cta" style="position:fixed;left:16px;right:16px;bottom:14px;margin:0;z-index:5;max-width:488px" onclick="crRead()">Read this part</div>'}
+ if(s==='hist'){h+=head('History',1);var any=0;
+  var ev=function(lbl,km,at,ph,va,sd){if(!at)return '<div style="margin-top:8px"><b>'+lbl+': '+fmtKm(km)+' km</b><br><small>Saved: imported (date not recorded)</small></div>';
+  return '<div style="margin-top:8px"><b>'+lbl+': '+fmtKm(km)+' km</b>'+(sd?' <small>(baseline, 25 Nov 1:11 PM)</small>':'')+'<br><small>Saved: '+fdt(at)+'<br>Odometer photo: '+(ph?fdt(ph):'no photo (typed)')+'<br>Value updated: '+fdt(va||at)+'</small></div>'};
+  D.tanks.slice().reverse().forEach(function(t){any=1;
+  h+='<div class="card">';
+  if(t.endKm==null){h+='<div style="display:flex;justify-content:space-between"><span>Rs '+t.rs+' @ '+t.price+' &middot; '+calcLitres(t.rs,t.price)+' L</span><span class="tag" style="background:#f58220;margin:0">In use</span></div>'+ev('Start / refill',t.startKm,t.at,t.startPhotoAt,t.startValAt,t.seed)}
+  else{var c=calcTank(t.startKm,t.endKm,exact(t));h+='<div style="display:flex;justify-content:space-between"><span><b>'+c.distance+' km &middot; '+(c.kmpl==null?'-':c.kmpl+' km/L')+'</b><br><small>Rs '+t.rs+' @ '+t.price+' &middot; '+calcLitres(t.rs,t.price)+' L</small></span><span class="tag" style="margin:0;height:fit-content">Finished</span></div>'+ev('Start / refill',t.startKm,t.at,t.startPhotoAt,t.startValAt,t.seed)+ev('End / petrol finished',t.endKm,t.endAt,t.endPhotoAt,t.endValAt)}
+  h+='</div>'});
+  if(!any)h+='<div class="t">No fills yet.</div>'}
+ return h}
+function render(){var f=document.activeElement&&document.activeElement.id;document.getElementById('app').innerHTML=R()}
+function newFill(){FM={price:D.price?String(D.price.price):''};sc={};nav('fill')}
+function saveFill(){if(!(+FM.start>0&&+FM.rs>0&&+FM.price>0))return;
+  var a=active();if(a){if(+FM.start<=a.startKm)return;nav('conflict');return}
+  commitFill()}
+function closeOld(){var a=active(),e=stamp('start');a.endKm=+FM.start;a.closedAtRefill=true;a.endAt=e.at;a.endPhotoAt=e.photoAt;a.endValAt=e.valAt;commitFill()}
+function commitFill(){var e=stamp('start');D.tanks.push({id:e.at,startKm:+FM.start,rs:+FM.rs,price:+FM.price,at:e.at,startPhotoAt:e.photoAt,startValAt:e.valAt,endKm:null});persist();S=['home'];FM={};render()}
+function calcEnd(){var a=active();if(!(+FM.end>a.startKm))return;FM.res={startKm:a.startKm,endKm:+FM.end,rs:a.rs,price:a.price};nav('result')}
+function finish(addNew){var a=active(),e=stamp('end');a.endKm=FM.res.endKm;a.endAt=e.at;a.endPhotoAt=e.photoAt;a.endValAt=e.valAt;persist();S=['home'];FM={};sc={};render();if(addNew)newFill()}
+load();S=['home'];render();checkPrice();
+</script></body></html>
